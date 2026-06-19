@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Desktop AI Agent</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d10;--bg2:#13131a;--bg3:#1a1a24;--bg4:#22222f;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.12);
+  --text:#ddd9f0;--text2:#8b88a8;--text3:#4a4860;
+  --purple:#7c6ff7;--purple2:#a59ef7;--purple3:rgba(124,111,247,0.12);
+  --teal:#1fa87a;--teal2:#4ecfa0;--teal3:rgba(31,168,122,0.12);
+  --amber:#e8a020;--amber2:#f5c96a;--amber3:rgba(232,160,32,0.1);
+  --red:#d94f4f;--red3:rgba(217,79,79,0.1);
+  --green:#5aab2e;--green2:#85d655;
+  --radius:10px;--radius-sm:6px;
+}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:13.5px;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── Top bar ── */
+.topbar{display:flex;align-items:center;gap:10px;padding:0 16px;height:48px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0}
+.logo{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;color:var(--purple2);letter-spacing:-.01em}
+.logo-icon{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#4a3fc4,#7c6ff7);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.conn-pill{display:flex;align-items:center;gap:5px;font-size:11px;padding:3px 10px;border-radius:999px;border:1px solid var(--border2);color:var(--text2);transition:all .3s}
+.conn-pill.ok{border-color:var(--teal);color:var(--teal2)}
+.conn-pill.err{border-color:var(--red);color:var(--red)}
+.conn-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.conn-dot.pulse{animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.spacer{flex:1}
+.top-btn{font-size:12px;padding:5px 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;transition:all .15s;font-family:inherit}
+.top-btn:hover{background:var(--bg3);color:var(--text);border-color:var(--border2)}
+.output-dir-badge{font-size:11px;padding:3px 10px;border-radius:var(--radius-sm);background:var(--bg3);border:1px solid var(--border);color:var(--text3);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:all .15s}
+.output-dir-badge:hover{color:var(--text2);border-color:var(--border2)}
+
+/* ── Layout ── */
+.main{display:grid;grid-template-columns:220px 1fr;flex:1;overflow:hidden;min-height:0}
+
+/* ── Sidebar ── */
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden}
+.sidebar::-webkit-scrollbar{width:3px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.sb-section{padding:12px}
+.sb-label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);margin-bottom:8px;padding-left:2px}
+.qcmd{display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;padding:7px 10px;border-radius:var(--radius-sm);border:1px solid transparent;background:transparent;color:var(--text2);font-family:inherit;font-size:12px;cursor:pointer;margin-bottom:3px;line-height:1.4;transition:all .1s}
+.qcmd:hover{background:var(--bg3);border-color:var(--border);color:var(--text)}
+.qcmd-icon{font-size:14px;flex-shrink:0;margin-top:-1px}
+.divider{height:1px;background:var(--border);margin:4px 0}
+.tool-chip{display:flex;align-items:center;gap:7px;padding:5px 0;font-size:11.5px;color:var(--text2)}
+.tool-dot{width:5px;height:5px;border-radius:50%;background:var(--teal);flex-shrink:0}
+.stat-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:11.5px;color:var(--text3)}
+.stat-val{color:var(--text2);font-weight:500}
+
+/* ── Right panel ── */
+.right{display:flex;flex-direction:column;overflow:hidden;min-height:0}
+
+/* ── Log ── */
+.log{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:2px;scroll-behavior:smooth}
+.log::-webkit-scrollbar{width:4px}
+.log::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── Welcome card ── */
+.welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:40px 20px;color:var(--text3);text-align:center;flex:1}
+.welcome-icon{font-size:36px;margin-bottom:4px}
+.welcome h2{font-size:17px;color:var(--purple2);font-weight:600}
+.welcome p{font-size:13px;line-height:1.7;max-width:340px}
+.welcome-hint{font-size:12px;color:var(--purple);background:var(--purple3);padding:6px 14px;border-radius:999px;border:1px solid rgba(124,111,247,.3)}
+
+/* ── Log entries ── */
+.le{display:flex;gap:9px;padding:5px 8px;border-radius:var(--radius-sm);animation:fadein .18s ease;align-items:flex-start}
+@keyframes fadein{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.le-time{color:var(--text3);font-size:10.5px;font-family:'Courier New',monospace;flex-shrink:0;padding-top:2px;min-width:56px}
+.le-badge{font-size:10px;padding:1px 7px;border-radius:4px;flex-shrink:0;align-self:flex-start;margin-top:1px;font-weight:600;letter-spacing:.05em;white-space:nowrap}
+.le-body{flex:1;min-width:0}
+.le-text{word-break:break-word;line-height:1.55;font-size:13px}
+.le-args{font-size:11px;color:var(--text3);margin-top:4px;background:var(--bg3);padding:5px 9px;border-radius:4px;border-left:2px solid var(--amber);white-space:pre-wrap;word-break:break-all;font-family:'Courier New',monospace;line-height:1.5}
+.le-file{display:inline-flex;align-items:center;gap:5px;margin-top:5px;font-size:11px;padding:3px 9px;border-radius:4px;background:var(--teal3);border:1px solid rgba(79,207,160,.2);color:var(--teal2);cursor:pointer;transition:all .15s;text-decoration:none}
+.le-file:hover{background:rgba(79,207,160,.18)}
+
+.le.user{background:var(--purple3)}
+.le.user .le-badge{background:rgba(124,111,247,.25);color:var(--purple2)}
+.le.user .le-text{color:var(--text)}
+.le.ai .le-badge{background:var(--teal3);color:var(--teal2)}
+.le.ai .le-text{color:var(--text)}
+.le.tool_call{background:var(--amber3)}
+.le.tool_call .le-badge{background:rgba(232,160,32,.2);color:var(--amber2)}
+.le.tool_call .le-text{color:var(--amber2)}
+.le.tool_result .le-badge{background:rgba(90,171,46,.15);color:var(--green2)}
+.le.tool_result .le-text{color:var(--teal2)}
+.le.executing .le-badge{background:var(--amber3);color:var(--amber)}
+.le.executing .le-text{color:var(--text2)}
+.le.error{background:var(--red3)}
+.le.error .le-badge{background:rgba(217,79,79,.2);color:var(--red)}
+.le.error .le-text{color:var(--red)}
+.le.status .le-badge{background:var(--bg3);color:var(--text3)}
+.le.status .le-text{color:var(--text3)}
+.le.done .le-badge{background:var(--teal3);color:var(--teal2)}
+.le.done .le-text{color:var(--teal2);font-weight:500}
+
+/* ── Step tracker ── */
+.step-bar{display:flex;gap:5px;flex-wrap:wrap;padding:6px 14px 2px;min-height:0}
+.step-chip{font-size:10.5px;padding:2px 9px;border-radius:4px;border:1px solid var(--border);color:var(--text3);transition:all .2s}
+.step-chip.active{border-color:var(--amber);color:var(--amber);background:var(--amber3)}
+.step-chip.done{border-color:var(--teal);color:var(--teal2);background:var(--teal3)}
+
+/* ── Input bar ── */
+.input-bar{border-top:1px solid var(--border);padding:10px 14px 12px;background:var(--bg2);flex-shrink:0}
+.input-row{display:flex;gap:8px;align-items:flex-end}
+.prompt-wrap{flex:1;position:relative}
+.prompt{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:9px 12px;color:var(--text);font-family:inherit;font-size:13.5px;resize:none;min-height:40px;max-height:120px;outline:none;line-height:1.5;transition:border-color .15s}
+.prompt:focus{border-color:var(--purple)}
+.prompt::placeholder{color:var(--text3)}
+.send-btn{padding:0 18px;height:40px;background:var(--purple);border:none;border-radius:var(--radius-sm);color:#fff;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;flex-shrink:0;display:flex;align-items:center;gap:6px}
+.send-btn:hover{background:var(--purple2);color:#1a1a2e}
+.send-btn:disabled{opacity:.4;cursor:not-allowed}
+.input-meta{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.input-hint{font-size:11px;color:var(--text3)}
+.input-hint kbd{background:var(--bg3);border:1px solid var(--border2);padding:1px 5px;border-radius:3px;font-family:inherit}
+.char-count{font-size:11px;color:var(--text3)}
+
+/* ── Mic button ── */
+.mic-btn{width:40px;height:40px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-size:16px;cursor:pointer;transition:all .2s;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.mic-btn:hover{border-color:var(--purple);color:var(--purple)}
+.mic-btn.listening{background:rgba(217,79,79,0.15);border-color:var(--red);color:var(--red);animation:mic-pulse 1s infinite}
+@keyframes mic-pulse{0%,100%{box-shadow:0 0 0 0 rgba(217,79,79,0.4)}50%{box-shadow:0 0 0 6px rgba(217,79,79,0)}}
+.voice-status{font-size:11px;color:var(--red);display:none;align-items:center;gap:5px}
+.voice-status.show{display:flex}
+.voice-dot{width:5px;height:5px;border-radius:50%;background:var(--red);animation:blink 1s infinite}
+
+/* ── Thinking animation ── */
+.thinking-wrap{display:flex;align-items:center;gap:8px;padding:6px 8px;color:var(--text3);font-size:12px}
+.dots span{width:5px;height:5px;border-radius:50%;background:var(--purple);display:inline-block;margin:0 1.5px;animation:blink 1.2s infinite}
+.dots span:nth-child(2){animation-delay:.2s}
+.dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">🤖</div>
+    Desktop AI Agent
+  </div>
+  <div class="conn-pill" id="conn-status">
+    <div class="conn-dot"></div>
+    <span>Connecting…</span>
+  </div>
+  <div class="spacer"></div>
+  <div class="output-dir-badge" id="output-dir-badge" onclick="openOutputFolder()" title="Click to open output folder">
+    📁 AI_Agent_Output
+  </div>
+  <button class="top-btn" onclick="clearLog()">Clear</button>
+  <button class="top-btn" onclick="openOutputFolder()">Open Files ↗</button>
+</div>
+
+<div class="main">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sb-section">
+      <div class="sb-label">Try these</div>
+      <button class="qcmd" onclick="fillQ('make an excel file with 5 employees including name, salary and department')">
+        <span class="qcmd-icon">📊</span>Excel with employee data
+      </button>
+      <button class="qcmd" onclick="fillQ('create a word document about artificial intelligence with headings and bullet points')">
+        <span class="qcmd-icon">📝</span>Word doc about AI
+      </button>
+      <button class="qcmd" onclick="fillQ('make a powerpoint presentation about climate change with 4 slides')">
+        <span class="qcmd-icon">📑</span>PowerPoint presentation
+      </button>
+      <button class="qcmd" onclick="fillQ('take a screenshot of my screen')">
+        <span class="qcmd-icon">📷</span>Take a screenshot
+      </button>
+      <button class="qcmd" onclick="fillQ('open my browser and go to youtube.com')">
+        <span class="qcmd-icon">🌐</span>Open browser to YouTube
+      </button>
+      <button class="qcmd" onclick="fillQ('create a csv file with a list of 10 indian cities and their population')">
+        <span class="qcmd-icon">🗂️</span>CSV of Indian cities
+      </button>
+      <button class="qcmd" onclick="fillQ('show me what files are in my documents folder')">
+        <span class="qcmd-icon">📁</span>List my documents
+      </button>
+      <button class="qcmd" onclick="fillQ('open the output folder so I can see my files')">
+        <span class="qcmd-icon">🔍</span>Open output folder
+      </button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="sb-section">
+      <div class="sb-label">Tools available</div>
+      <div class="tool-chip"><div class="tool-dot"></div>open_application</div>
+      <div class="tool-chip"><div class="tool-dot"></div>create_file (xlsx/docx/pptx…)</div>
+      <div class="tool-chip"><div class="tool-dot"></div>run_command</div>
+      <div class="tool-chip"><div class="tool-dot"></div>screenshot</div>
+      <div class="tool-chip"><div class="tool-dot"></div>type_text</div>
+      <div class="tool-chip"><div class="tool-dot"></div>press_keys</div>
+      <div class="tool-chip"><div class="tool-dot"></div>mouse_click</div>
+      <div class="tool-chip"><div class="tool-dot"></div>open_output_folder</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="sb-section">
+      <div class="sb-label">Session</div>
+      <div class="stat-row">Turns <span class="stat-val" id="s-turns">0</span></div>
+      <div class="stat-row">Tools used <span class="stat-val" id="s-tools">0</span></div>
+      <div class="stat-row">Files created <span class="stat-val" id="s-files">0</span></div>
+      <div class="stat-row">OS <span class="stat-val" id="s-os">—</span></div>
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="right">
+    <div class="log" id="log">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">🤖</div>
+        <h2>Desktop AI Agent</h2>
+        <p>Just tell me what you want in plain English.<br>I'll figure out the steps and do it for you.</p>
+        <div class="welcome-hint">Try: "make an excel file with some employee data"</div>
+      </div>
+    </div>
+    <div class="step-bar" id="step-bar"></div>
+    <div class="input-bar">
+      <div class="input-row">
+        <div class="prompt-wrap">
+          <textarea class="prompt" id="prompt" placeholder="Type or 🎤 speak… e.g. 'open YouTube' or 'make an excel file'" rows="1"
+            onkeydown="onKey(event)" oninput="onInput(this)"></textarea>
+        </div>
+        <button class="mic-btn" id="mic-btn" onclick="toggleVoice()" title="Click to speak">🎤</button>
+        <button class="send-btn" id="send-btn" onclick="send()">
+          <span>Run</span><span>↵</span>
+        </button>
+      </div>
+      <div class="input-meta">
+        <div class="input-hint"><kbd>Enter</kbd> send &nbsp;·&nbsp; <kbd>Shift+Enter</kbd> new line &nbsp;·&nbsp; 🎤 speak your command</div>
+        <div class="voice-status" id="voice-status"><div class="voice-dot"></div><span>Listening…</span></div>
+        <div class="char-count" id="char-count"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let ws, running=false, turns=0, toolsUsed=0, filesCreated=0;
+const WS = 'ws://localhost:8000/ws';
+let outputDir = 'Desktop\\AI_Agent_Output';
+
+function connect(){
+  ws = new WebSocket(WS);
+  ws.onopen  = ()=>{ setConn('ok','● Connected'); detectOS(); };
+  ws.onclose = ()=>{ setConn('err','● Disconnected'); setTimeout(connect,3000); };
+  ws.onerror = ()=>{ setConn('err','● Error'); };
+  ws.onmessage = e => handle(JSON.parse(e.data));
+}
+
+function setConn(cls,txt){
+  const el=document.getElementById('conn-status');
+  el.className='conn-pill '+cls;
+  el.innerHTML=`<div class="conn-dot ${cls==='ok'?'pulse':''}"></div><span>${txt}</span>`;
+}
+
+function detectOS(){
+  const ua=navigator.userAgent;
+  document.getElementById('s-os').textContent=
+    ua.includes('Win')?'Windows':ua.includes('Mac')?'macOS':'Linux';
+}
+
+function handle(msg){
+  const {type}=msg;
+  if(type==='output_dir'){
+    outputDir=msg.path;
+    const badge=document.getElementById('output-dir-badge');
+    const short=msg.path.split(/[\\/]/).slice(-2).join('\\');
+    badge.textContent='📁 '+short;
+    badge.title='Output folder: '+msg.path+'\nClick to open';
+  }
+  else if(type==='assistant_text') addLog('ai','AI',msg.message);
+  else if(type==='tool_call'){
+    toolsUsed++; document.getElementById('s-tools').textContent=toolsUsed;
+    const args=JSON.stringify(msg.input,null,2);
+    addLog('tool_call',msg.tool,null,args);
+    stepChip(msg.tool,'active');
+  }
+  else if(type==='executing') addLog('executing','→',msg.message);
+  else if(type==='tool_result'){
+    const ok=msg.success;
+    addLog('tool_result', ok?'✓':'✗', msg.result, null, msg.file_path);
+    if(msg.file_path){ filesCreated++; document.getElementById('s-files').textContent=filesCreated; }
+    stepChip(msg.tool,'done');
+  }
+  else if(type==='status') addLog('status','···',msg.message);
+  else if(type==='error'){ addLog('error','ERR',msg.message); setRunning(false); }
+  else if(type==='done'){
+    addLog('done','✓','Task complete!');
+    setRunning(false);
+    setTimeout(clearSteps,2500);
+  }
+}
+
+let stepEl={};
+function stepChip(tool,state){
+  const bar=document.getElementById('step-bar');
+  if(!stepEl[tool]){
+    const c=document.createElement('div');
+    c.className='step-chip'; c.textContent=tool.replace(/_/g,' ');
+    bar.appendChild(c); stepEl[tool]=c;
+  }
+  stepEl[tool].className='step-chip '+(state==='done'?'done':'active');
+}
+function clearSteps(){ document.getElementById('step-bar').innerHTML=''; stepEl={}; }
+
+function addLog(type,badge,text,args,filePath){
+  const log=document.getElementById('log');
+  const w=document.getElementById('welcome');
+  if(w) w.remove();
+
+  const now=new Date().toLocaleTimeString('en',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const el=document.createElement('div');
+  el.className='le '+type;
+
+  let html=`<span class="le-time">${now}</span>`+
+            `<span class="le-badge">${esc(badge)}</span>`+
+            `<div class="le-body">`;
+  if(text) html+=`<div class="le-text">${esc(text).replace(/\n/g,'<br>')}</div>`;
+  if(args) html+=`<pre class="le-args">${esc(args)}</pre>`;
+  if(filePath) html+=`<a class="le-file" onclick="openPath('${filePath.replace(/\\/g,'\\\\')}')" title="Click to open">📂 ${esc(filePath.split(/[\\/]/).slice(-1)[0])}</a>`;
+  html+=`</div>`;
+  el.innerHTML=html;
+  log.appendChild(el);
+  log.scrollTop=log.scrollHeight;
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function setRunning(v){
+  running=v;
+  document.getElementById('send-btn').disabled=v;
+  document.getElementById('prompt').disabled=v;
+  document.getElementById('send-btn').innerHTML=v
+    ? '<span class="dots"><span></span><span></span><span></span></span>'
+    : '<span>Run</span><span>↵</span>';
+}
+
+function send(){
+  const el=document.getElementById('prompt');
+  const q=el.value.trim();
+  if(!q||running||!ws||ws.readyState!==1) return;
+  turns++; document.getElementById('s-turns').textContent=turns;
+  addLog('user','You',q);
+  ws.send(JSON.stringify({message:q}));
+  el.value=''; resize(el);
+  document.getElementById('char-count').textContent='';
+  setRunning(true);
+}
+
+function openOutputFolder(){
+  if(ws&&ws.readyState===1) ws.send(JSON.stringify({message:'open the output folder'}));
+}
+
+function openPath(p){
+  if(ws&&ws.readyState===1) ws.send(JSON.stringify({message:`open the file at ${p}`}));
+}
+
+function fillQ(t){ const el=document.getElementById('prompt'); el.value=t; resize(el); el.focus(); }
+
+function clearLog(){
+  const log=document.getElementById('log');
+  log.innerHTML='<div class="welcome" id="welcome"><div class="welcome-icon">🤖</div><h2>Desktop AI Agent</h2><p>Just tell me what you want in plain English.<br>I\'ll figure out the steps and do it for you.</p><div class="welcome-hint">Try: "make an excel file with some employee data"</div></div>';
+  turns=0;toolsUsed=0;filesCreated=0;
+  ['s-turns','s-tools','s-files'].forEach(id=>document.getElementById(id).textContent='0');
+  clearSteps();
+}
+
+function onKey(e){ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();} }
+function onInput(el){ resize(el); const n=el.value.length; document.getElementById('char-count').textContent=n>20?n+' chars':''; }
+function resize(el){ el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,120)+'px'; }
+
+// ── Voice recognition ────────────────────────────────────────────────────────
+let recognition = null;
+let isListening = false;
+
+function initVoice(){
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRecognition){
+    document.getElementById('mic-btn').title='Voice not supported in this browser. Use Chrome.';
+    document.getElementById('mic-btn').style.opacity='0.3';
+    return;
+  }
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-IN';        // Indian English accent
+  recognition.continuous = false;
+  recognition.interimResults = true;  // show words as they come in
+
+  recognition.onstart = () => {
+    isListening = true;
+    document.getElementById('mic-btn').classList.add('listening');
+    document.getElementById('mic-btn').textContent = '⏹';
+    document.getElementById('voice-status').classList.add('show');
+    document.getElementById('prompt').placeholder = 'Listening… speak now';
+  };
+
+  recognition.onresult = (e) => {
+    const el = document.getElementById('prompt');
+    let interim = '', final = '';
+    for(let i = e.resultIndex; i < e.results.length; i++){
+      if(e.results[i].isFinal) final += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    el.value = final || interim;
+    resize(el);
+  };
+
+  recognition.onend = () => {
+    isListening = false;
+    document.getElementById('mic-btn').classList.remove('listening');
+    document.getElementById('mic-btn').textContent = '🎤';
+    document.getElementById('voice-status').classList.remove('show');
+    document.getElementById('prompt').placeholder = 'Type or 🎤 speak…';
+    // Auto-send if something was captured
+    const val = document.getElementById('prompt').value.trim();
+    if(val) setTimeout(()=>send(), 400);
+  };
+
+  recognition.onerror = (e) => {
+    isListening = false;
+    document.getElementById('mic-btn').classList.remove('listening');
+    document.getElementById('mic-btn').textContent = '🎤';
+    document.getElementById('voice-status').classList.remove('show');
+    if(e.error !== 'no-speech') addLog('error','MIC','Voice error: '+e.error+'. Make sure microphone is allowed in browser.');
+  };
+}
+
+function toggleVoice(){
+  if(!recognition){ initVoice(); }
+  if(!recognition) return;
+  if(isListening){
+    recognition.stop();
+  } else {
+    document.getElementById('prompt').value = '';
+    recognition.start();
+  }
+}
+
+connect();
+initVoice();
+
+// ── Auto-start voice if launched by wake word (?voice=1) ─────────────────────
+window.addEventListener('load', () => {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('voice') === '1') {
+    // Wait for connection + mic init, then auto-trigger
+    setTimeout(() => {
+      addLog('status', '🎤', 'Wake word detected — listening for your command...');
+      toggleVoice();
+    }, 1200);
+  }
+});
+</script>
+</body>
+</html>
