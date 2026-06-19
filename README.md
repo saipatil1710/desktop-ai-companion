@@ -174,14 +174,7 @@ desktop-ai-agent/
 | **Excel/Word file has code inside it instead of data** | Already patched in `agent.py` — binary formats are forced through `file_type="python"` automatically. Make sure you're using the latest `agent.py`. |
 | **Wake word not detected** | Speak clearly and close to the mic. Background noise can interfere — `companion.py` calibrates for 2 seconds on startup, stay quiet during that. |
 
----
 
-## 🔐 Security Note
-
-- Your Groq API key is hardcoded in `main.py` for convenience — **do not share this file publicly** (e.g. GitHub) without removing the key first, or someone else could use your free quota.
-- This agent has real control over your computer. Only run commands you trust.
-
----
 
 ## 🧩 Tech Stack
 
